@@ -1,9 +1,9 @@
 ﻿fastapi
 uvicorn
 sqlalchemy
-psycopg2-binary
+psycopg[binary]
 alembic
 weasyprint
 jinja2
 python-dotenv
-psycopg2-binary
+

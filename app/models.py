@@ -1,7 +1,7 @@
 from sqlalchemy import (
     Column, Integer, String, DateTime, func, 
     Float, JSON,  ForeignKey,
-    Text, UniqueConstraint, Numeric, CheckConstraint
+    UniqueConstraint, Numeric, CheckConstraint
 )
 from sqlalchemy.orm import relationship, DeclarativeBase, Mapped, mapped_column
 from datetime import datetime
@@ -90,7 +90,7 @@ class QuoteItems(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     quote_id: Mapped[int]  = mapped_column(ForeignKey('quotes.id', ondelete='CASCADE'), index = True)
 
-    description: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(String)
     quantity: Mapped[float] = mapped_column(Float, default=1.0)
 
     unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
@@ -110,7 +110,7 @@ class QuoteCharges(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     quote_id: Mapped[int] = mapped_column(ForeignKey("quotes.id", ondelete='CASCADE'), index=True)
   
-    description: Mapped[str] = mapped_column(Text(120))
+    description: Mapped[str] = mapped_column(String(120))
 
     # labour, installation, callout, transport, maintenance, other
     charge_type: Mapped[str] = mapped_column(String(20))
@@ -196,7 +196,7 @@ class InvoiceItems(Base):
         index=True
     )
 
-    description: Mapped[str]= mapped_column(Text)
+    description: Mapped[str]= mapped_column(String)
     quantity: Mapped[float] = mapped_column(default=1.0)
 
     unit_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
@@ -227,7 +227,7 @@ class InvoicePayments(Base):
     payment_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     payment_method: Mapped[str | None]
     reference: Mapped[str | None]
-    notes: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(String)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
@@ -246,7 +246,7 @@ class InvoiceCharges(Base):
         index=True
     )
 
-    description: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(String)
 
     # labour, installation, callout, transport, maintenance, other
     charge_type: Mapped[str] = mapped_column(default="other")
@@ -268,7 +268,7 @@ class Expenses(Base):
     __tablename__ = 'expenses'
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    description: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(String)
     amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     date: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),  index = True)
     invoice_id: Mapped[int] = mapped_column(ForeignKey('invoices.id', ondelete='CASCADE'), index=True)
@@ -283,7 +283,7 @@ class AIGeneratedQuote(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     source = Column(String, default="whatsapp")  # whatsapp, email, manual
-    raw_message = Column(Text, nullable=False)
+    raw_message = Column(String, nullable=False)
 
     extracted_client_name = Column(String, nullable=True)
     selected_client_name = Column(String, nullable=True)
@@ -304,7 +304,7 @@ class AIGeneratedQuote(Base):
     status = Column(String, default="pending_review")
     # pending_client, pending_review, approved, rejected, converted
 
-    validation_notes = Column(Text, nullable=True)
+    validation_notes = Column(String, nullable=True)
 
     final_quote_id = Column(Integer, ForeignKey("quotes.id"), nullable=True)
 

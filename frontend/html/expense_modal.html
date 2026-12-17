@@ -1,0 +1,55 @@
+<div class="modal_container" id="expenseModal" role="dialog" aria-modal="true" aria-labelledby="expenseModalTitle">
+    <section class="expense-modal">
+        <div class="modal_header">
+            <div>
+                <span class="expense-eyebrow">INVOICE FOLLOW-UP</span>
+                <h2 id="expenseModalTitle">Log job expenses</h2>
+                <p>Add the costs related to this job. You can skip this step and record them later.</p>
+            </div>
+            <button type="button" class="close_modal" id="closeExpenseModal" aria-label="Close expense logging">
+                &times;
+            </button>
+        </div>
+
+        <form id="expenseForm" novalidate>
+            <div id="expenseEntryFields">
+                <div class="expense_heading" aria-hidden="true">
+                    <span>Expense description</span>
+                    <span>Amount</span>
+                    <span></span>
+                </div>
+
+                <div id="expenseRows">
+                    <div class="expense_row">
+                        <label class="sr-only" for="expenseDescription1">Expense description</label>
+                        <input id="expenseDescription1" type="text" name="description[]" placeholder="e.g. Materials" maxlength="200" required>
+                        <label class="sr-only" for="expenseAmount1">Expense amount</label>
+                        <input id="expenseAmount1" type="number" name="amount[]" placeholder="0.00" min="0.01" step="0.01" inputmode="decimal" required>
+                        <button type="button" class="remove_expense" aria-label="Remove expense">Remove</button>
+                    </div>
+                </div>
+
+                <div class="expense-summary">
+                    <span>Expense total</span>
+                    <strong id="expenseTotal">0.00</strong>
+                </div>
+
+                <button type="button" id="addExpense">+ Add another expense</button>
+            </div>
+
+            <p id="expenseStatus" class="expense-status" role="status" aria-live="polite" hidden></p>
+
+            <div id="expenseSuccess" class="expense-success" role="status" aria-live="polite" hidden>
+                <span class="success-mark" aria-hidden="true">✓</span>
+                <h3>Expenses saved</h3>
+                <p id="expenseSuccessMessage"></p>
+                <button type="button" class="save_expense" id="finishExpense">Done</button>
+            </div>
+
+            <div class="modal_footer" id="expenseActions">
+                <button type="button" id="skipExpense">Skip for now</button>
+                <button type="submit" class="save_expense" id="saveExpense">Save expenses</button>
+            </div>
+        </form>
+    </section>
+</div>

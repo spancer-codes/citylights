@@ -16,17 +16,13 @@ def _load_quote_data(quote):
 
     raise ValueError("quote_data is not in a supported format")
 
-
 def get_quote_by_id(quote_id: int, db: Session):
     return db.query(Quotes).filter(Quotes.id == quote_id).first()
 
-
-def get_quote_amount_paid(quote, amount_paid: float | None = None) -> float:
-    
+def get_quote_amount_paid(quote, amount_paid: float | None = None) -> float:  
     if amount_paid is None:
         return 0.0
     return float(amount_paid)
-
 
 def can_convert_quote_to_invoice(quote, amount_paid: float):
     if not quote:
@@ -42,7 +38,6 @@ def can_convert_quote_to_invoice(quote, amount_paid: float):
         return False, "Quote must have some amount paid before conversion"
 
     return True, None
-
 
 def build_invoice_payload_from_quote(quote, invoice_number: str, amount_paid: float):
     quote_data = _load_quote_data(quote)
@@ -96,7 +91,6 @@ def build_invoice_payload_from_quote(quote, invoice_number: str, amount_paid: fl
 
     return payload, total_amount
 
-
 def mark_quote_as_converted(quote, db: Session):
     quote.status = "converted"
 
@@ -104,7 +98,6 @@ def mark_quote_as_converted(quote, db: Session):
         quote.updated_at = datetime.utcnow()
 
     db.add(quote)
-
 
 def convert_quote_to_invoice(quote_id: int, amount_paid: float, db: Session):
     try:

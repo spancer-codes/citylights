@@ -2,95 +2,50 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.models import Quotes, Invoices
+from app.models import Clients  # CHANGED: read customers from Clients, not Quotes/Invoices
 from app.schemas import QuoteCustomerReuse, InvoiceCustomerReuse
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
 
 
-@router.get("/quotes", response_model=list[QuoteCustomerReuse])
-def get_quote_customers(db: Session = Depends(get_db)):
-    """
-    Return unique customer details from previous quotes
-    for reuse when creating a new quote.
-    """
-    quotes = (
-        db.query(Quotes)
-        .order_by(Quotes.id.desc())
+def _all_clients(db: Session):
+    # CHANGED: Clients is already unique on (client_name, client_address), so the
+    # old loop that scanned every quote/invoice and de-duplicated in Python is gone.
+    # Newest client first, as before.
+    return (
+        db.query(Clients)
+        .order_by(Clients.id.desc())
         .all()
     )
 
-    seen = set()
-    customers = []
 
-    for quote in quotes:
-        name = (quote.client_name or "").strip()
-        address = (quote.client_address or "").strip()
-
-        # skip empty records
-        if not name and not address:
-            continue
-
-        # unique key
-        key = (name.lower(), address.lower())
-
-        if key in seen:
-            continue
-
-        seen.add(key)
-
-        customers.append(
-            QuoteCustomerReuse(
-                client_name=name,
-                client_address=address
-            )
+@router.get("/quotes", response_model=list[QuoteCustomerReuse])
+def get_quote_customers(db: Session = Depends(get_db)):
+    """
+    Return saved customer details for reuse when creating a new quote.
+    """
+    return [
+        QuoteCustomerReuse(
+            client_name=(c.client_name or "").strip(),
+            client_address=(c.client_address or "").strip(),
         )
-
-    return customers
+        for c in _all_clients(db)
+        if c.client_name or c.client_address  # skip empty records
+    ]
 
 
 @router.get("/invoices", response_model=list[InvoiceCustomerReuse])
 def get_invoice_customers(db: Session = Depends(get_db)):
     """
-    Return unique customer details from previous invoices
-    for reuse when creating a new invoice.
+    Return saved customer details for reuse when creating a new invoice.
     """
-    invoices = (
-        db.query(Invoices)
-        .order_by(Invoices.id.desc())
-        .all()
-    )
-
-    seen = set()
-    customers = []
-
-    for invoice in invoices:
-        name = (invoice.client_name or "").strip()
-        address = (invoice.client_address or "").strip()
-        number = (invoice.client_number or "").strip()
-
-        # skip fully empty rows
-        if not name and not address and not number:
-            continue
-
-        # unique key
-        key = (
-            name.lower(),
-            address.lower(),
-            number.lower()
+    return [
+        InvoiceCustomerReuse(
+            client_name=(c.client_name or "").strip(),
+            client_address=(c.client_address or "").strip(),
+            client_number=(c.phone),
+            client_email = (c.email)
         )
-
-        if key in seen:
-            continue
-
-        seen.add(key)
-
-        customers.append(
-            InvoiceCustomerReuse(
-                client_name=name,
-                client_address=address,
-                client_number=number
-            )
-        )
-
-    return customers
+        for c in _all_clients(db)
+        if c.client_name or c.client_address
+    ]

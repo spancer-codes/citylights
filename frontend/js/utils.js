@@ -11,6 +11,30 @@ export function escapeHtml(value) {
         .replace(/'/g,  "&#039;");
 }
 
+export function toCamelCase(value) {
+    return mapKeys(value, key =>
+        key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase())
+    );
+}
+
+export function toSnakeCase(value) {
+    return mapKeys(value, key =>
+        key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)
+    );
+}
+
+function mapKeys(value, mapper) {
+    if (Array.isArray(value)) return value.map(item => mapKeys(item, mapper));
+    if (!value || typeof value !== "object") return value;
+
+    return Object.fromEntries(
+        Object.entries(value).map(([key, child]) => [
+            mapper(key),
+            mapKeys(child, mapper)
+        ])
+    );
+}
+
 export function setRequestStatus(message = "", type = "info") {
     const el = document.getElementById("requestStatus");
     if (!el) return;
@@ -37,20 +61,20 @@ export function setButtonLoading(button, loadingText, isLoading) {
     }
 }
 
-export function getQuotePdfPath(q)    { return q.cached_pdf_path || q.client_quote_pdf || ""; }
-export function getInvoicePdfPath(inv) { return inv.final_pdf_path || inv.client_invoice_pdf || inv.invoice || ""; }
-export function getQuoteNumber(q)      { return q.client_quote_number || q.quote_number || "-"; }
-export function getInvoiceNumber(inv)  { return inv.invoice_number || inv.client_invoice_number || "-"; }
+export function getQuotePdfPath(q)    { return q.cachedPdfPath || q.clientQuotePdf || ""; }
+export function getInvoicePdfPath(inv) { return inv.finalPdfPath || inv.clientInvoicePdf || inv.invoice || ""; }
+export function getQuoteNumber(q)      { return q.clientQuoteNumber || q.quoteNumber || "-"; }
+export function getInvoiceNumber(inv)  { return inv.invoiceNumber || inv.clientInvoiceNumber || "-"; }
 
 export function getQuoteTotalAmount(q) {
-    const direct = Number(q.total_amount);
+    const direct = Number(q.totalAmount);
     if (!Number.isNaN(direct) && direct > 0) return direct;
     try {
-        const payload = typeof q.quote_data === "string" ? JSON.parse(q.quote_data) : q.quote_data;
+        const payload = typeof q.quoteData === "string" ? JSON.parse(q.quoteData) : q.quoteData;
         const total   = Number(payload?.total);
         if (!Number.isNaN(total)) return total;
     } catch (e) {
-        // quote_data wasn't valid JSON or didn't have a usable total — fall through to 0
+        // quoteData wasn't valid JSON or didn't have a usable total — fall through to 0
     }
     return 0;
 }

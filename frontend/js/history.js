@@ -1,7 +1,7 @@
 import {
-    SEARCH_API,
-    QUOTE_HISTORY_API,
-    INVOICE_HISTORY_API
+    searchApi,
+    quoteHistoryApi,
+    invoiceHistoryApi
 } from "./config.js";
 import {
     escapeHtml,
@@ -10,41 +10,108 @@ import {
     getQuotePdfPath,
     getQuoteTotalAmount,
     getInvoiceNumber,
-    getInvoicePdfPath
+    getInvoicePdfPath,
+    toCamelCase
 } from "./utils.js";
 import { previewPdf } from "./pdf.js";
 import { convertQuoteToInvoice } from "./invoices.js";
 
+let historyRequestId = 0;
+
 export async function fetchHistory() {
     const start = document.getElementById("startDate").value;
     const end   = document.getElementById("endDate").value;
+    const query = document.getElementById("searchInput").value.trim();
 
-    let quoteUrl   = QUOTE_HISTORY_API;
-    let invoiceUrl = INVOICE_HISTORY_API;
-
-    if (start && end) {
-        quoteUrl   += `?start_date=${start}&end_date=${end}`;
-        invoiceUrl += `?start_date=${start}&end_date=${end}`;
+    if (start && end && start > end) {
+        historyRequestId += 1;
+        setHistoryStatus("The start date must be on or before the end date.", "error");
+        document.getElementById("endDate").focus();
+        return;
     }
+
+    const requestId = ++historyRequestId;
+    setHistoryStatus("Loading history…", "info");
 
     try {
-        const [quotesRes, invoicesRes] = await Promise.all([
-            fetch(quoteUrl),
-            fetch(invoiceUrl)
-        ]);
+        let quotes;
+        let invoices;
 
-        if (!quotesRes.ok || !invoicesRes.ok) {
-            alert("Error fetching history");
-            return;
+        if (query) {
+            const params = new URLSearchParams({ search: query });
+            const response = await fetch(`${searchApi}?${params}`);
+            if (!response.ok) throw new Error(`Search failed (${response.status}).`);
+
+            const data = toCamelCase(await response.json());
+            if (
+                !data ||
+                typeof data !== "object" ||
+                Array.isArray(data) ||
+                (data.quotes != null && !Array.isArray(data.quotes)) ||
+                (data.invoices != null && !Array.isArray(data.invoices))
+            ) {
+                throw new Error("The search response could not be read.");
+            }
+            quotes = data.quotes || [];
+            invoices = data.invoices || [];
+        } else {
+            const params = new URLSearchParams();
+            if (start && end) {
+                params.set("start_date", start);
+                params.set("end_date", end);
+            }
+            const suffix = start && end ? `?${params.toString()}` : "";
+            const [quotesResponse, invoicesResponse] = await Promise.all([
+                fetch(`${quoteHistoryApi}${suffix}`),
+                fetch(`${invoiceHistoryApi}${suffix}`)
+            ]);
+
+            if (!quotesResponse.ok || !invoicesResponse.ok) {
+                throw new Error("History could not be loaded. Please try again.");
+            }
+
+            [quotes, invoices] = await Promise.all([
+                quotesResponse.json().then(toCamelCase),
+                invoicesResponse.json().then(toCamelCase)
+            ]);
+            if (!Array.isArray(quotes) || !Array.isArray(invoices)) {
+                throw new Error("The history response could not be read.");
+            }
         }
 
-        renderQuotes(await quotesRes.json());
-        renderInvoices(await invoicesRes.json());
+        if (start || end) {
+            quotes = filterByDate(quotes, start, end);
+            invoices = filterByDate(invoices, start, end);
+        }
 
+        if (requestId !== historyRequestId) return;
+        renderQuotes(quotes);
+        renderInvoices(invoices);
+        setHistoryStatus(`Found ${quotes.length} ${quotes.length === 1 ? "quote" : "quotes"} and ${invoices.length} ${invoices.length === 1 ? "invoice" : "invoices"}.`, "success");
     } catch (error) {
-        console.error(error);
-        alert("Failed to load history");
+        if (requestId !== historyRequestId) return;
+        console.error("History request failed:", error);
+        setHistoryStatus(
+            error instanceof Error ? error.message : "History could not be loaded. Please try again.",
+            "error"
+        );
     }
+}
+
+function filterByDate(records, start, end) {
+    return records.filter(record => {
+        const date = String(record.clientDate || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+        return (!start || date >= start) && (!end || date <= end);
+    });
+}
+
+function setHistoryStatus(message, type) {
+    const status = document.getElementById("historyStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.className = `history-status ${type}`;
+    status.hidden = !message;
 }
 
 export function renderQuotes(quotes) {
@@ -52,7 +119,7 @@ export function renderQuotes(quotes) {
     tbody.innerHTML = "";
 
     if (!quotes || quotes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="table-empty">No quotes found</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="table-empty">No quotes match these filters.</td></tr>`;
         return;
     }
 
@@ -66,9 +133,9 @@ export function renderQuotes(quotes) {
 
         row.innerHTML = `
             <td>${escapeHtml(num)}</td>
-            <td>${escapeHtml(q.client_name || "-")}</td>
-            <td>${escapeHtml(q.client_address || "-")}</td>
-            <td>${q.client_date ? new Date(q.client_date).toLocaleDateString() : "-"}</td>
+            <td>${escapeHtml(q.clientName || "-")}</td>
+            <td>${escapeHtml(q.clientAddress || "-")}</td>
+            <td>${formatRecordDate(q.clientDate)}</td>
             <td>${formatMoney(total)}</td>
 
             <td>
@@ -123,7 +190,7 @@ export function renderInvoices(invoices) {
     tbody.innerHTML = "";
 
     if (!invoices || invoices.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="table-empty">No invoices found</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="table-empty">No invoices match these filters.</td></tr>`;
         return;
     }
 
@@ -135,9 +202,9 @@ export function renderInvoices(invoices) {
 
         row.innerHTML = `
             <td>${escapeHtml(num)}</td>
-            <td>${escapeHtml(inv.client_name || "-")}</td>
-            <td>${escapeHtml(inv.client_address || "-")}</td>
-            <td>${inv.client_date ? new Date(inv.client_date).toLocaleDateString() : "-"}</td>
+            <td>${escapeHtml(inv.clientName || "-")}</td>
+            <td>${escapeHtml(inv.clientAddress || "-")}</td>
+            <td>${formatRecordDate(inv.clientDate)}</td>
 
             <td>
                 ${pdfPath
@@ -162,29 +229,8 @@ export function renderInvoices(invoices) {
     });
 }
 
-export async function searchHistory() {
-    const query = document.getElementById("searchInput").value.trim();
-
-    if (!query) {
-        fetchHistory();
-        return;
-    }
-
-    try {
-        const res = await fetch(`${SEARCH_API}?search=${encodeURIComponent(query)}`);
-
-        if (!res.ok) {
-            alert("Search error");
-            return;
-        }
-
-        const data = await res.json();
-
-        renderQuotes(data.quotes || []);
-        renderInvoices(data.invoices || []);
-
-    } catch (error) {
-        console.error(error);
-        alert("Search failed");
-    }
+function formatRecordDate(value) {
+    if (!value) return "-";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString();
 }

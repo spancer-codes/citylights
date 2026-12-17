@@ -2,7 +2,7 @@
 // Tab/view switching for the sidebar nav links.
 
 import { state } from "./state.js";
-import { MODES } from "./config.js";
+import { modes } from "./config.js";
 import { setRequestStatus } from "./utils.js";
 import { resetForm } from "./form.js";
 import { loadQuotesList } from "./quotes.js";
@@ -46,7 +46,7 @@ export function navigate(mode, el) {
 
     // receipt / quote form modes
     state.currentMode = mode;
-    document.getElementById("pageTitle").innerText    = MODES[mode].title;
+    document.getElementById("pageTitle").innerText    = modes[mode].title;
     document.getElementById("formView").style.display = "block";
 
     document.getElementById("quoteFields").style.display          = mode === "quote"   ? "block" : "none";
@@ -65,6 +65,31 @@ export function setupNavigation() {
     document.querySelectorAll(".nav-link").forEach(link => {
         link.addEventListener("click", function () {
             navigate(this.dataset.mode, this);
+            closeMobileNavigation();
         });
     });
+
+    const menuToggle = document.querySelector(".menu-toggle");
+    const sidebar = document.getElementById("primarySidebar");
+    const sidebarBackdrop = document.querySelector(".sidebar-backdrop");
+
+    menuToggle?.addEventListener("click", () => {
+        const isOpen = sidebar.classList.toggle("open");
+        menuToggle.setAttribute("aria-expanded", String(isOpen));
+        document.body.classList.toggle("nav-open", isOpen);
+    });
+
+    sidebarBackdrop?.addEventListener("click", closeMobileNavigation);
+
+    window.addEventListener("resize", () => {
+        if (window.innerWidth > 900) closeMobileNavigation();
+    });
+}
+
+function closeMobileNavigation() {
+    const sidebar = document.getElementById("primarySidebar");
+    const menuToggle = document.querySelector(".menu-toggle");
+    sidebar?.classList.remove("open");
+    document.body.classList.remove("nav-open");
+    menuToggle?.setAttribute("aria-expanded", "false");
 }

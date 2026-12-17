@@ -10,59 +10,79 @@ def generate_invoice_file(payload: dict, invoice_number: str) -> str:
     """
     Render an HTML invoice and convert it to PDF with WeasyPrint.
 
-    Args:
-        payload: {
-            "date_created": str,          # e.g. "2026-06-07"
-            "client_name": str,
-            "client_address": str,
-            "client_number": str,         # phone / contact number
-            "items": [
-                {
-                    "description": str,
-                    "quantity": int | float,
-                    "unit_price_ex_vat": float,
-                    "unit_price_inc_vat": float,
-                    "line_total": float,
-                    "note": str           # optional extra line under description
-                },
-                ...
-            ]
-        }
-        invoice_number: str               # e.g. "marysmith-0098"
-
-    Returns:
-        str: absolute path to the generated PDF file.
+    Materials and charges are stored separately in the backend,
+    but displayed together in one customer-facing invoice table.
     """
+
     os.makedirs("generated_invoices", exist_ok=True)
+
     pdf_path = f"generated_invoices/{invoice_number}.pdf"
 
-    # Derive subtotal from line items
-    subtotal = sum(item.get("line_total", 0) for item in payload.get("items", []))
+    # Combine materials and charges for customer-facing display.
+    invoice_items = []
 
-    # Render Jinja2 template
+    for item in payload.get("items", []):
+        invoice_items.append({
+            "description": item.get("description", ""),
+            "quantity": item.get("quantity", 0),
+            "unit_price_ex_vat": item.get("unit_price_ex_vat", 0),
+            "unit_price_inc_vat": item.get("unit_price_inc_vat", 0),
+            "line_total": item.get("line_total", 0),
+            "note": item.get("note", ""),
+        })
+
+    for charge in payload.get("charges", []):
+        invoice_items.append({
+            "description": charge.get("description", ""),
+            "quantity": charge.get("quantity", 0),
+            "unit_price_ex_vat": charge.get("unit_price_ex_vat", 0),
+            "unit_price_inc_vat": charge.get("unit_price_inc_vat", 0),
+            "line_total": charge.get("line_total", 0),
+            "note": charge.get("note", ""),
+        })
+
+    # Calculate subtotal using all displayed items.
+    subtotal = round(
+        sum(item.get("line_total", 0) or 0 for item in invoice_items),
+        2
+    )
+
+    tax = payload.get("tax", 0) or 0
+    discount = payload.get("discount", 0) or 0
+    total = payload.get("total", subtotal)
+
+    # Render existing invoice template.
     template = Template(INVOICE_TEMPLATE)
+
     html_content = template.render(
         invoice_number=invoice_number,
         date_created=payload.get("date_created", str(date.today())),
         client_name=payload.get("client_name", ""),
         client_address=payload.get("client_address", ""),
         client_number=payload.get("client_number", ""),
-        items=payload.get("items", []),
+
+        # One combined list for the customer.
+        items=invoice_items,
+
         subtotal=subtotal,
+        tax=tax,
+        discount=discount,
+        total=total,
+
+        currency=payload.get("currency", "R"),
+        notes=payload.get("notes", ""),
     )
 
-    # Convert HTML → PDF
+    # Convert HTML to PDF.
     HTML(string=html_content).write_pdf(pdf_path)
 
     return pdf_path
-
 
 # QuoteType is a type hint only — Literal has no runtime attributes like
 # .PRICED or .SCOPE_ONLY, so the actual values live in these constants.
 QuoteType = Literal["priced", "scope_only"]
 QUOTE_TYPE_PRICED: QuoteType = "priced"
 QUOTE_TYPE_SCOPE_ONLY: QuoteType = "scope_only"
-
 
 def _render_quote_pdf(payload: dict, quote_number: str, show_pricing: bool) -> tuple[str, float, float]:
     """
@@ -104,28 +124,59 @@ def _render_quote_pdf(payload: dict, quote_number: str, show_pricing: bool) -> t
 
 def generate_priced_quote_file(payload: dict, quote_number: str) -> dict:
     """
-    Generates an itemized quote PDF (Scope + Qty + Unit Price + Total Price).
+    Generates an itemized quote PDF.
 
-    payload = {
-        "date_created": str,
-        "client_name": str,
-        "client_address": str,     # optional
-        "client_city": str,        # optional
-        "client_email": str,       # optional
-        "client_number": str,      # optional
-        "deposit_percent": float,  # optional
-        "terms": [str, ...],       # optional
-        "items": [
-            {"description": str, "quantity": int | float, "unit_price": float,
-             "total_price": float, "note": str}  # note optional
-        ]
-    }
+    Materials and charges are combined into one customer-facing
+    table. Their backend records remain separate.
 
     Returns:
-        {"pdf_path": str, "quote_number": str, "quote_type": "priced",
-         "grand_total": float}
+        {
+            "pdf_path": str,
+            "quote_number": str,
+            "quote_type": "priced",
+            "grand_total": float
+        }
     """
-    pdf_path, grand_total, _ = _render_quote_pdf(payload, quote_number, show_pricing=True)
+
+    # Combine materials and charges for display.
+    quote_items = []
+
+    for item in payload.get("items", []):
+        quote_items.append({
+            "description": item.get("description", ""),
+            "quantity": item.get("quantity", 0),
+            "unit_price": item.get("unit_price", 0),
+            "total_price": item.get("total_price", 0),
+            "note": item.get("note", ""),
+        })
+
+    for charge in payload.get("charges", []):
+        quote_items.append({
+            "description": charge.get("description", ""),
+            "quantity": charge.get("quantity", 0),
+            "unit_price": charge.get("unit_price", 0),
+            "total_price": charge.get("line_total", 0),
+            "note": charge.get("note", ""),
+        })
+
+    # Calculate the grand total from all displayed items.
+    grand_total = round(
+        sum(item.get("total_price", 0) or 0 for item in quote_items),
+        2
+    )
+
+    # Pass the combined list to the existing PDF renderer.
+    quote_payload = {
+        **payload,
+        "items": quote_items,
+        "charges": [],
+    }
+
+    pdf_path, rendered_total, _ = _render_quote_pdf(
+        quote_payload,
+        quote_number,
+        show_pricing=True
+    )
 
     return {
         "pdf_path": pdf_path,
@@ -169,14 +220,6 @@ def generate_scope_quote_file(payload: dict, quote_number: str) -> dict:
         "quote_type": QUOTE_TYPE_SCOPE_ONLY,
         "total_labour": total_labour,
     }
-
-
-
-
-
-
-
-
 
 
 def generate_quote_file__(payload: dict, quote_number: str) -> str:

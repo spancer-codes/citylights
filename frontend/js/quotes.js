@@ -1,6 +1,6 @@
 import { state } from "./state.js";
-import { QUOTE_PREVIEW_API, QUOTE_SAVE_API, QUOTE_HISTORY_API } from "./config.js";
-import { setRequestStatus, setButtonLoading, escapeHtml, formatMoney, getQuoteNumber, getQuotePdfPath, getQuoteTotalAmount } from "./utils.js";
+import { quotePreviewApi, quoteSaveApi, quoteHistoryApi } from "./config.js";
+import { setRequestStatus, setButtonLoading, escapeHtml, formatMoney, getQuoteNumber, getQuotePdfPath, getQuoteTotalAmount, toCamelCase, toSnakeCase } from "./utils.js";
 import { buildQuotePayload } from "./form.js";
 import { openPdfBlob, downloadBlob, previewPdf } from "./pdf.js";
 
@@ -16,10 +16,10 @@ export async function previewQuote() {
     setRequestStatus("Generating quote preview. Please wait...", "info");
 
     try {
-        const res = await fetch(QUOTE_PREVIEW_API, {
+        const res = await fetch(quotePreviewApi, {
             method:  "POST",
             headers: { "Content-Type": "application/json" },
-            body:    JSON.stringify(payload)
+            body:    JSON.stringify(toSnakeCase(payload))
         });
         if (!res.ok) {
             const err = await res.text();
@@ -54,13 +54,14 @@ export async function saveQuote() {
     setButtonLoading(btn, "Processing Quote...", true);
     if (previewBtn) previewBtn.disabled = true;
     document.getElementById("addItemBtn").disabled = true;
+    document.getElementById("addChargeBtn").disabled = true;
     setRequestStatus("Saving quote and preparing download. Please wait...", "info");
 
     try {
-        const res = await fetch(QUOTE_SAVE_API, {
+        const res = await fetch(quoteSaveApi, {
             method:  "POST",
             headers: { "Content-Type": "application/json" },
-            body:    JSON.stringify(payload)
+            body:    JSON.stringify(toSnakeCase(payload))
         });
         if (!res.ok) {
             const err = await res.text();
@@ -85,6 +86,7 @@ export async function saveQuote() {
         setButtonLoading(btn, "Processing Quote...", false);
         if (previewBtn) previewBtn.disabled = false;
         document.getElementById("addItemBtn").disabled = false;
+        document.getElementById("addChargeBtn").disabled = false;
     }
 }
 
@@ -92,9 +94,9 @@ export async function loadQuotesList() {
     const container = document.getElementById("quotesList");
     container.innerHTML = `<div class="empty-state">Loading quotes…</div>`;
     try {
-        const res = await fetch(QUOTE_HISTORY_API);
+        const res = await fetch(quoteHistoryApi);
         if (!res.ok) throw new Error("Failed to fetch quotes");
-        const quotes = await res.json();
+        const quotes = toCamelCase(await res.json());
         if (!quotes || quotes.length === 0) {
             container.innerHTML = `<div class="empty-state">No quotes available yet.</div>`;
             return;
@@ -118,15 +120,15 @@ export async function loadQuotesList() {
                             const num       = getQuoteNumber(q);
                             const pdfPath   = getQuotePdfPath(q);
                             const total     = getQuoteTotalAmount(q);
-                            const isScope   = (q.quote_type || "priced") === "scope_only";
+                            const isScope   = (q.quoteType || "priced") === "scope_only";
                             const typeLabel = isScope ? "Scope Only" : "Priced";
                             const typeClass = isScope ? "badge-scope" : "badge-priced";
                             return `
                                 <tr>
                                     <td>${escapeHtml(num)}</td>
-                                    <td>${escapeHtml(q.client_name || "-")}</td>
-                                    <td>${escapeHtml(q.client_address || "-")}</td>
-                                    <td>${q.client_date ? new Date(q.client_date).toLocaleDateString() : "-"}</td>
+                                    <td>${escapeHtml(q.clientName || "-")}</td>
+                                    <td>${escapeHtml(q.clientAddress || "-")}</td>
+                                    <td>${q.clientDate ? new Date(q.clientDate).toLocaleDateString() : "-"}</td>
                                     <td><span class="type-badge ${typeClass}">${typeLabel}</span></td>
                                     <td>${isScope ? "-" : formatMoney(total)}</td>
                                     <td>

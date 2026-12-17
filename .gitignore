@@ -22,3 +22,6 @@ generated_quotes/*
 # OS
 .DS_Store
 Thumbs.db
+
+# db dump
+citylights_before_normalization.dump

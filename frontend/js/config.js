@@ -2,19 +2,21 @@
 // Centralized API endpoint constants and static configuration.
 // No mutable state lives here — see state.js for that.
 
-export const QUOTE_PREVIEW_API       = "/quote/preview";
-export const QUOTE_SAVE_API          = "/quote/finalize";
-export const INVOICE_API             = "/invoice";
-export const QUOTE_CUSTOMERS_API     = "/customers/quotes";
-export const INVOICE_CUSTOMERS_API   = "/customers/invoices";
-export const QUOTE_HISTORY_API       = "/quote_db";
-export const INVOICE_HISTORY_API     = "/invoice_db";
-export const SEARCH_API              = "/search";
-export const DASHBOARD_API           = "/dashboard";
-export const INVOICE_hIST_PREVIEW    = (id) => `/invoice/preview/${id}`;
-export const QUOTE_HIST_PREVIEW_API  = (id) => `/quote/preview/${id}`;
+export const quotePreviewApi       = "/quote/preview";
+export const quoteSaveApi          = "/quote/create-quote";
+export const invoiceApi            = "/create-invoice";
+export const quoteCustomersApi     = "/customers/quotes";
+export const invoiceCustomersApi   = "/customers/invoices";
+export const quoteHistoryApi       = "/quote_db";
+export const invoiceHistoryApi     = "/invoice_db";
+export const searchApi             = "/search";
+export const dashboardApi          = "/dashboard";
+export const invoiceHistoryPreview = (id) => `/invoice/preview/${id}`;
+export const quoteHistoryPreviewApi = (id) => `/quote/preview/${id}`;
+export const expenseApi            = "/log-expenses";
+export const profitLossApi         = "/dashboard/profit-loss";
 
-export const MODES = {
+export const modes = {
     receipt: { title: "Create Invoice" },
     quote:   { title: "Create Quote" }
 };

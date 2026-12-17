@@ -11,9 +11,8 @@ from app.services.search import router as search_router
 from app.routes import customers, dashboard
 from fastapi.staticfiles import StaticFiles
 
-# tables should be created using alembic not
-# everytime FastAPI starts
-#Base.metadata.create_all(bind=engine)
+
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
